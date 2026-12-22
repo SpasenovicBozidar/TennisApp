@@ -1,0 +1,61 @@
+# Variante für Sideloadly/AltStore (ohne Mac, ohne Bezahl-Konto):
+#   xcodegen generate --spec project-sideload.yml
+# Der Cloud-Build (.github/workflows/build-ipa.yml) macht das automatisch.
+#
+# Anders als project.yml (reine Watch-App für TestFlight) gibt es hier eine
+# kleine iPhone-App. Sideload-Werkzeuge installieren aufs iPhone, und iOS
+# spielt die eingebettete Watch-App von dort auf die gekoppelte Uhr.
+# Die beiden Apps werden einzeln gebaut; der Workflow setzt sie zur IPA zusammen.
+name: TennisScoreSideload
+options:
+  deploymentTarget:
+    watchOS: "10.0"
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TS_BUNDLE_ID: com.example.tennisscore
+targets:
+  TennisScore Watch App:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Sources/Shared
+      - path: Sources/WatchApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TS_BUNDLE_ID).watchkitapp
+        PRODUCT_NAME: TennisScore
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tennis
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_WKWatchOnly: NO
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(TS_BUNDLE_ID)
+        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "4"
+  TennisScore iPhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/iOSCompanion
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TS_BUNDLE_ID)
+        PRODUCT_NAME: TennisScore
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tennis
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        TARGETED_DEVICE_FAMILY: "1"
+schemes:
+  TennisScore Watch App:
+    build:
+      targets:
+        TennisScore Watch App: all
+  TennisScore iPhone:
+    build:
+      targets:
+        TennisScore iPhone: all

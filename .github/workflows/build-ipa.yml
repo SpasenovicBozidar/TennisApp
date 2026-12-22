@@ -1,0 +1,83 @@
+# Baut eine UNSIGNIERTE IPA zum Selbst-Installieren mit Sideloadly (kostenlose Apple-ID).
+# Keine Secrets, kein Apple-Konto nötig.
+# Start: auf GitHub unter "Actions" → "IPA bauen" → "Run workflow".
+# Ergebnis: unten auf der Seite des Laufs unter "Artifacts" → "TennisScore-IPA".
+name: IPA bauen
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Neueste Xcode-Version wählen
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Zähl-Logik testen
+        run: swift test
+
+      - name: Xcode-Projekt erzeugen
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec project-sideload.yml
+
+      - name: Watch-App und iPhone-App bauen
+        run: |
+          build () {
+            local scheme="$1" platform="$2"
+            local log="$RUNNER_TEMP/build-${platform}.log"
+            echo "Baue $scheme für $platform …"
+            xcodebuild build \
+              -project TennisScoreSideload.xcodeproj \
+              -scheme "$scheme" \
+              -configuration Release \
+              -destination "generic/platform=$platform" \
+              -derivedDataPath "$RUNNER_TEMP/dd" \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+              > "$log" 2>&1 || {
+                echo "::error::Build von $scheme fehlgeschlagen. Die Fehler:"
+                grep -E "error:" "$log" | head -n 40
+                echo "----- Ende des Protokolls -----"
+                tail -n 60 "$log"
+                exit 1
+              }
+            tail -n 3 "$log"
+          }
+          build "TennisScore Watch App" watchOS
+          build "TennisScore iPhone" iOS
+
+      - name: IPA zusammensetzen
+        run: |
+          PRODUCTS="$RUNNER_TEMP/dd/Build/Products"
+          OUT="$RUNNER_TEMP/ipa"
+          mkdir -p "$OUT/Payload"
+          cp -R "$PRODUCTS/Release-iphoneos/TennisScore.app" "$OUT/Payload/"
+          mkdir -p "$OUT/Payload/TennisScore.app/Watch"
+          cp -R "$PRODUCTS/Release-watchos/TennisScore.app" "$OUT/Payload/TennisScore.app/Watch/"
+
+          echo "Inhalt:"
+          find "$OUT/Payload" -maxdepth 4 -name "*.app"
+          echo "iPhone-App:"
+          plutil -p "$OUT/Payload/TennisScore.app/Info.plist" | grep -E "CFBundleIdentifier|MinimumOSVersion"
+          echo "Watch-App:"
+          plutil -p "$OUT/Payload/TennisScore.app/Watch/TennisScore.app/Info.plist" | grep -E "CFBundleIdentifier|WKCompanionAppBundleIdentifier|WKWatchOnly|MinimumOSVersion"
+
+          cd "$OUT"
+          zip -qry TennisScore.ipa Payload
+          ls -lh TennisScore.ipa
+
+      - name: IPA bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: TennisScore-IPA
+          path: ${{ runner.temp }}/ipa/TennisScore.ipa
+          retention-days: 30

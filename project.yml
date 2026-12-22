@@ -1,0 +1,71 @@
+# Erzeugt das Xcode-Projekt mit XcodeGen:
+#   brew install xcodegen
+#   xcodegen generate
+# Der Cloud-Build (.github/workflows/testflight.yml) macht das automatisch.
+#
+# Aufbau wie Apples Vorlage "Watch-only App":
+#   TennisScore            iOS-Hülle ohne Code (nötig für App Store / TestFlight)
+#   TennisScore Watch App  die eigentliche App für die Uhr
+name: TennisScore
+options:
+  deploymentTarget:
+    watchOS: "10.0"
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Wird beim Cloud-Build überschrieben (Secret BUNDLE_ID).
+    TS_BUNDLE_ID: com.example.tennisscore
+    # Profilnamen, beim Cloud-Build automatisch gesetzt.
+    TS_APP_PROFILE: ""
+    TS_WATCH_PROFILE: ""
+targets:
+  TennisScore Watch App:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Sources/Shared
+      - path: Sources/WatchApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TS_BUNDLE_ID).watchkitapp
+        PRODUCT_NAME: TennisScore
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tennis
+        INFOPLIST_KEY_WKWatchOnly: YES
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+        PROVISIONING_PROFILE_SPECIFIER: $(TS_WATCH_PROFILE)
+  TennisScore:
+    type: application.watchapp2-container
+    platform: iOS
+    dependencies:
+      - target: TennisScore Watch App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TS_BUNDLE_ID)
+        PRODUCT_NAME: TennisScore
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tennis
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        PROVISIONING_PROFILE_SPECIFIER: $(TS_APP_PROFILE)
+schemes:
+  TennisScore:
+    build:
+      targets:
+        TennisScore: all
+        TennisScore Watch App: all
+    archive:
+      config: Release
+  TennisScore Watch App:
+    build:
+      targets:
+        TennisScore Watch App: all
+    run:
+      config: Debug
