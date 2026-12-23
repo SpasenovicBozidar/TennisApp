@@ -381,6 +381,7 @@ final class ScoringTests: XCTestCase {
         var snapshots: [ScoreState] = [m.state]
         var rng = SplitMix64(seed: 7)
         for _ in 0..<200 {
+            if m.state.isFinished { break }
             m.score(rng.next() % 2 == 0 ? .me : .opponent)
             snapshots.append(m.state)
         }
